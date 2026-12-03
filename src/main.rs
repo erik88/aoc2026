@@ -2,6 +2,16 @@ use std::fs;
 
 fn main() {
     let program = fs::read_to_string("inputs/02.txt").unwrap();
+
+
+    let ans1 = p1(&program);
+    let ans2 = p2(&program);
+    
+    println!("{}", ans1);
+    println!("{}", ans2);
+}
+
+fn p1(program: &str) -> u64 {
     let mut state = 'r';
     let mut distance = 0;
 
@@ -64,16 +74,34 @@ fn main() {
                 'g' => 4,
                 'b' => 5,
                 'v' => 6,
-               _ => panic!("Unknown {}", c)
+                _ => panic!("Unknown {}", c)
             };
         }
         state = c;
     });
+    distance
+}
 
+fn p2(program: &str) -> u64 {
+    let mut rs = 0u64;
+    let mut os = 0u64;
+    let mut ys = 0u64;
+    let mut gs = 0u64;
+    let mut bs = 0u64;
+    let mut vs = 0u64;
+    program.chars().filter(|c| !c.is_ascii_control()).for_each(|c| {
+        match c {
+            'r' => rs += 1,
+            'o' => os += 1,
+            'y' => ys += 1,
+            'g' => gs += 1,
+            'b' => bs += 1,
+            'v' => vs += 1,
+            _ => panic!("Unknown char {}", c),
+        }
+    });
 
-    let ans1 = distance;
-    let ans2 = "";
-    
-    println!("{}", ans1);
-    println!("{}", ans2);
+    println!("{} {} {} {} {} {}", rs, os, ys, gs, bs, vs);
+    // I have no gs
+    (rs-1)*6 + 5 + (os-1)*6 + 5 + (ys-1)*6 + 4 + (bs-1)*6 + 5 + (vs-1)*6
 }
