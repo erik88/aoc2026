@@ -1,35 +1,79 @@
 use std::fs;
 
 fn main() {
-    let v = get_sorted_numbers(
-        &fs::read_to_string("inputs/01.txt").unwrap()
-    );
-    
-    let mut g = Vec::new();
-    let mut prev = v[0];
-    let mut count = 1;
-    v.iter().skip(1).for_each(|&n| {
-        if n == prev {
-            count += 1;
-        } else {
-            g.push((prev, count));
-            count = 1;
-            prev = n;
+    let program = fs::read_to_string("inputs/02.txt").unwrap();
+    let mut state = 'r';
+    let mut distance = 0;
+
+    program.chars().filter(|c| !c.is_ascii_control()).for_each(|c| {
+        if state == 'r' {
+            distance += match c {
+                'o' => 1,
+                'y' => 2,
+                'g' => 3,
+                'b' => 4,
+                'v' => 5,
+                'r' => 6,
+                _ => panic!("Unknown {}", c)
+            };
+        } else if state == 'o' {
+            distance += match c {
+                'y' => 1,
+                'g' => 2,
+                'b' => 3,
+                'v' => 4,
+                'r' => 5,
+                'o' => 6,
+                _ => panic!("Unknown {}", c)
+            };
+        } else if state == 'y' {
+            distance += match c {
+                'g' => 1,
+                'b' => 2,
+                'v' => 3,
+                'r' => 4,
+                'o' => 5,
+                'y' => 6,
+                _ => panic!("Unknown {}", c)
+            };
+        } else if state == 'g' {
+            distance += match c {
+                'b' => 1,
+                'v' => 2,
+                'r' => 3,
+                'o' => 4,
+                'y' => 5,
+                'g' => 6,
+                _ => panic!("Unknown {}", c)
+            };
+        } else if state == 'b' {
+            distance += match c {
+                'v' => 1,
+                'r' => 2,
+                'o' => 3,
+                'y' => 4,
+                'g' => 5,
+                'b' => 6,
+                _ => panic!("Unknown {}", c)
+            };
+        } else if state == 'v' {
+            distance += match c {
+                'r' => 1,
+                'o' => 2,
+                'y' => 3,
+                'g' => 4,
+                'b' => 5,
+                'v' => 6,
+               _ => panic!("Unknown {}", c)
+            };
         }
+        state = c;
     });
-    g.push((prev, count));
 
-    g.sort_by_key(|(_, count)| *count);
 
-    let ans1 = g.iter().rev().take(3).fold(1, |acc, &(itm, _)| acc*itm);
-    let ans2 = g.iter().take(3).fold(1, |acc, &(itm, _)| acc*itm);
+    let ans1 = distance;
+    let ans2 = "";
     
     println!("{}", ans1);
     println!("{}", ans2);
-}
-
-fn get_sorted_numbers(s: &str) -> Vec<u64> {
-    let mut v: Vec<u64> = s.lines().map(|l| l.parse().unwrap()).collect();
-    v.sort();
-    v
 }
