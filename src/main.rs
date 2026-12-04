@@ -5,7 +5,7 @@ fn main() {
 
 
     let ans1 = p1(&program);
-    let ans2 = p2(&program);
+    let ans2 = p2_slow(&program);
     
     println!("{}", ans1);
     println!("{}", ans2);
@@ -82,26 +82,18 @@ fn p1(program: &str) -> u64 {
     distance
 }
 
-fn p2(program: &str) -> u64 {
-    let mut rs = 0u64;
-    let mut os = 0u64;
-    let mut ys = 0u64;
-    let mut gs = 0u64;
-    let mut bs = 0u64;
-    let mut vs = 0u64;
-    program.chars().filter(|c| !c.is_ascii_control()).for_each(|c| {
-        match c {
-            'r' => rs += 1,
-            'o' => os += 1,
-            'y' => ys += 1,
-            'g' => gs += 1,
-            'b' => bs += 1,
-            'v' => vs += 1,
-            _ => panic!("Unknown char {}", c),
-        }
+fn p2_slow(program: &str) -> u64 {
+   let mut chars: Vec<char> = program.chars().filter(|c| !c.is_ascii_control()).collect();
+
+    chars.sort_by(|&a,&b| {
+        index(a).cmp(&index(b))
     });
 
-    println!("{} {} {} {} {} {}", rs, os, ys, gs, bs, vs);
-    // I have no gs
-    (rs-1)*6 + 5 + (os-1)*6 + 5 + (ys-1)*6 + 4 + (bs-1)*6 + 5 + (vs-1)*6
+    println!("{:?}", chars);
+    p1(&chars.iter().collect::<String>())
+}
+
+fn index(c: char) -> usize {
+    let order = "rvbgyo";
+    order.char_indices().find(|&(_, v)| v == c).unwrap().0
 }
