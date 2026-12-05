@@ -4,7 +4,7 @@ fn main() {
     let input = fs::read_to_string("inputs/04.txt").unwrap();
 
     let ans1 = p1(&input);
-    let ans2 = 1337;
+    let ans2 = p2(&input);
 
     println!("{}\n{}", ans1, ans2);
 }
@@ -14,6 +14,33 @@ fn p1(input: &str) -> usize {
         .lines()
         .map(|line| get_shortest_code_length(line))
         .sum()
+}
+
+fn p2(input: &str) -> usize {
+    let s: String = input.lines().collect();
+    for i in 2..s.len() {
+        if solution_of_length_exists(i, &s) {
+            return i;
+        }
+    }
+    panic!("Tried all solutions and found nothing");
+}
+
+fn solution_of_length_exists(solution_length: usize, whole: &str) -> bool {
+    let mut solution = vec!['?'; solution_length];
+    for (i, c) in whole.chars().enumerate() {
+        if c == '?' {
+            continue;
+        }
+        if solution[i % solution_length] == '?' {
+            solution[i % solution_length] = c;
+            continue;
+        } else if solution[i % solution_length] == c {
+            continue;
+        }
+        return false;
+    }
+    true
 }
 
 fn get_shortest_code_length(line: &str) -> usize {
