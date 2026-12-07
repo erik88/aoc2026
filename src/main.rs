@@ -1,69 +1,117 @@
-use std::collections::HashMap;
+use std::fs;
 
-#[derive(Copy, Clone)]
-enum Part {
-    ONE,
-    TWO,
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct NodeId {
+    index: usize,
+}
+
+#[derive(Debug)]
+struct Adjacency {
+    v: Vec<Vec<NodeId>>,
+}
+
+impl Adjacency {
+    fn neighbours(&self, n: NodeId) -> impl Iterator<Item = NodeId> {
+        self.v[n.index].iter().map(|&n| n)
+    }
+
+    fn highest_id(&self) -> NodeId {
+        let mut highest = 0;
+        for (i, _) in self.v.iter().enumerate() {
+            if i > highest {
+                highest = i;
+            }
+        }
+        NodeId { index: highest }
+    }
+
+    fn corners(&self) -> impl Iterator<Item = NodeId> {
+        self.v
+            .iter()
+            .enumerate()
+            .filter(|(index, neigh)| neigh.len() == 2)
+            .map(|(index, _)| NodeId { index })
+    }
 }
 
 fn main() {
-    let mut map: HashMap<u64, usize> = HashMap::new();
+    let input = fs::read_to_string("inputs/06.test.txt").unwrap();
 
-    explore(0, 0, &mut map, Part::ONE);
-    let ans1: u64 = map.iter().map(|(&num, _)| num).sum();
-    map.clear();
+    let adj = read_adjacency(&input);
+    let grid = lay_grid(&adj);
 
-    explore(0, 0, &mut map, Part::TWO);
-    let ans2: u64 = map.iter().map(|(&num, _)| num).sum();
+    println!("{:?}", &adj);
+    println!("{:?}", &grid);
+
+    let ans1: u64 = 0;
+    let ans2: u64 = 0;
 
     println!("{}\n{}", ans1, ans2);
 }
 
-fn explore(num: u64, steps: usize, map: &mut HashMap<u64, usize>, part: Part) {
-    match part {
-        Part::ONE => {
-            if steps > 3 {
-                return;
-            }
-            let saved = map.get_mut(&num);
-            match saved {
-                Some(saved_steps) => {
-                    if *saved_steps <= steps {
-                        return;
-                    }
-                }
-                None => (),
-            }
-        }
-        Part::TWO => {
-            if num > 9999 {
-                return;
-            }
-            if let Some(_) = map.get_mut(&num) {
-                return;
-            }
+fn lay_grid(adj: &Adjacency) -> Vec<NodeId> {
+    let highest = adj.highest_id().index;
+    let mut grid: Vec<Option<NodeId>> = vec![None; highest];
+
+    let side_length = (highest as f64).sqrt() as usize;
+
+    build_grid_first_row(adj, &mut grid, side_length);
+    build_grid_rest(adj, &mut grid, side_length);
+
+    grid.iter()
+        .map(|v| v.unwrap_or(NodeId { index: 0 }))
+        .collect()
+}
+
+// Fixes a corner and goes along a random border
+// Lays out grid[0..1..2..3...etc]
+fn build_grid_first_row(adj: &Adjacency, grid: &mut Vec<Option<NodeId>>, side_length: usize) {
+    let first_corner = adj.corners().next().unwrap();
+
+    let mut prev: Option<NodeId> = None;
+    let mut current = first_corner;
+    for gridindex in 0..side_length {
+        grid[gridindex] = Some(current);
+
+        let next = adj
+            .neighbours(current)
+            .filter(|&n| Some(n) != prev && adj.neighbours(n).count() < 4)
+            .next();
+
+        prev = Some(current);
+        if let Some(next) = next {
+            current = next;
+        } else {
+            break;
         }
     }
-    map.insert(num, steps);
-    explore(num * 9, steps + 1, map, part);
-    explore(num * 10 + 7, steps + 1, map, part);
-    explore(zero_to_two(num), steps + 1, map, part);
-    explore(num * 6, steps + 1, map, part);
-    explore(num * 10 + 9, steps + 1, map, part);
-    explore(to_oct(num), steps + 1, map, part);
-    explore(num / 10, steps + 1, map, part);
-    explore(one_to_nine(num), steps + 1, map, part);
-    explore(num / 3, steps + 1, map, part);
 }
 
-fn zero_to_two(num: u64) -> u64 {
-    format!("{}", num).replace("0", "2").parse().unwrap()
+fn build_grid_rest(adj: &Adjacency, grid: &mut Vec<Option<NodeId>>, side_length: usize) {
+    for row in 1..side_length {
+        for col in 0..side_length {
+            let above = grid[(row - 1) * side_length + col].unwrap();
+            let prev = if col == 0 {
+                None
+            } else {
+                Some(grid[(row) * side_length + col - 1].unwrap())
+            };
+        }
+    }
 }
 
-fn one_to_nine(num: u64) -> u64 {
-    format!("{}", num).replace("1", "9").parse().unwrap()
-}
+fn read_adjacency(input: &str) -> Adjacency {
+    let mut adj: Vec<Vec<NodeId>> = (0..10).map(|_| Vec::new()).collect();
 
-fn to_oct(num: u64) -> u64 {
-    format!("{:o}", num).parse().unwrap()
+    input.lines().for_each(|line| {
+        let (first, second) = line.split_once("-").unwrap();
+        let n1: usize = first.parse().unwrap();
+        second.split(",").into_iter().for_each(|n2| {
+            let n2: usize = n2.parse().unwrap();
+            adj[n1].push(NodeId { index: n2 });
+            adj[n2].push(NodeId { index: n1 });
+        });
+    });
+
+    Adjacency { v: adj }
 }
