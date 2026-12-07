@@ -1,88 +1,69 @@
-use std::fs;
+use std::collections::HashMap;
+
+#[derive(Copy, Clone)]
+enum Part {
+    ONE,
+    TWO,
+}
 
 fn main() {
-    let input = fs::read_to_string("inputs/04.txt").unwrap();
+    let mut map: HashMap<u64, usize> = HashMap::new();
 
-    let ans1 = p1(&input);
-    let ans2 = p2(&input);
+    explore(0, 0, &mut map, Part::ONE);
+    let ans1: u64 = map.iter().map(|(&num, _)| num).sum();
+    map.clear();
+
+    explore(0, 0, &mut map, Part::TWO);
+    let ans2: u64 = map.iter().map(|(&num, _)| num).sum();
 
     println!("{}\n{}", ans1, ans2);
 }
 
-fn p1(input: &str) -> usize {
-    input
-        .lines()
-        .map(|line| get_shortest_code_length(line))
-        .sum()
-}
-
-fn p2(input: &str) -> usize {
-    let s: String = input.lines().collect();
-    for i in 2..s.len() {
-        if solution_of_length_exists(i, &s) {
-            return i;
-        }
-    }
-    panic!("Tried all solutions and found nothing");
-}
-
-fn solution_of_length_exists(solution_length: usize, whole: &str) -> bool {
-    let mut solution = vec!['?'; solution_length];
-    for (i, c) in whole.chars().enumerate() {
-        if c == '?' {
-            continue;
-        }
-        if solution[i % solution_length] == '?' {
-            solution[i % solution_length] = c;
-            continue;
-        } else if solution[i % solution_length] == c {
-            continue;
-        }
-        return false;
-    }
-    true
-}
-
-fn get_shortest_code_length(line: &str) -> usize {
-    let mut letters = line.chars().filter(|&c| c != '?').collect::<Vec<char>>();
-    letters.sort_unstable();
-    letters.dedup();
-
-    if letters.len() <= 1 {
-        1
-    } else {
-        for len in 2..line.len() + 1 {
-            if get_all_possible_of_size(len, &letters)
-                .iter()
-                .any(|s| is_solution(s, line))
-            {
-                return len;
+fn explore(num: u64, steps: usize, map: &mut HashMap<u64, usize>, part: Part) {
+    match part {
+        Part::ONE => {
+            if steps > 3 {
+                return;
+            }
+            let saved = map.get_mut(&num);
+            match saved {
+                Some(saved_steps) => {
+                    if *saved_steps <= steps {
+                        return;
+                    }
+                }
+                None => (),
             }
         }
-        panic!("No solution found for '{}'", line);
-    }
-}
-
-fn is_solution(row: &str, line: &str) -> bool {
-    let line = line.as_bytes();
-    let row = row.as_bytes();
-    for i in 0..line.len() {
-        if line[i] == b'?' {
-            continue;
-        }
-        if row[i % row.len()] != line[i] {
-            return false;
+        Part::TWO => {
+            if num > 9999 {
+                return;
+            }
+            if let Some(_) = map.get_mut(&num) {
+                return;
+            }
         }
     }
-    true
+    map.insert(num, steps);
+    explore(num * 9, steps + 1, map, part);
+    explore(num * 10 + 7, steps + 1, map, part);
+    explore(zero_to_two(num), steps + 1, map, part);
+    explore(num * 6, steps + 1, map, part);
+    explore(num * 10 + 9, steps + 1, map, part);
+    explore(to_oct(num), steps + 1, map, part);
+    explore(num / 10, steps + 1, map, part);
+    explore(one_to_nine(num), steps + 1, map, part);
+    explore(num / 3, steps + 1, map, part);
 }
 
-fn get_all_possible_of_size(size: usize, letters: &Vec<char>) -> Vec<String> {
-    if size == 1 {
-        return letters.iter().map(|&c| c.to_string()).collect();
-    }
-    get_all_possible_of_size(size - 1, letters)
-        .iter()
-        .flat_map(|s| letters.iter().map(move |&l| format!("{}{}", s, l)))
-        .collect()
+fn zero_to_two(num: u64) -> u64 {
+    format!("{}", num).replace("0", "2").parse().unwrap()
+}
+
+fn one_to_nine(num: u64) -> u64 {
+    format!("{}", num).replace("1", "9").parse().unwrap()
+}
+
+fn to_oct(num: u64) -> u64 {
+    format!("{:o}", num).parse().unwrap()
 }
