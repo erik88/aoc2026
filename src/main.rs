@@ -1,3 +1,4 @@
+use nalgebra::{DMatrix, DVector};
 use regex::Regex;
 use std::{collections::HashMap, fs};
 
@@ -58,6 +59,73 @@ fn parse_instructions(input: &str) -> Vec<(String, Instruction)> {
 fn run(input: &str) -> HashMap<String, (i32, i32)> {
     let instructions = parse_instructions(input);
 
+    let mut var_indices: HashMap<String, usize> = HashMap::new();
+    let mut var_names: Vec<String> = Vec::new();
+    let mut register = |name: &str| {
+        if !var_indices.contains_key(name) {
+            let idx = var_names.len();
+            var_indices.insert(name.to_string(), idx);
+            var_names.push(name.to_string());
+        }
+    };
+
+    for (id, ins) in &instructions {
+        register(id);
+        match ins {
+            Instruction::IsAt(_, _) => {}
+            Instruction::IsBetween(a, b) => {
+                register(a);
+                register(b);
+            }
+            Instruction::IsFrom(_, _, a) => {
+                register(a);
+            }
+        }
+    }
+
+    let rows = instructions.len();
+    let cols = var_names.len();
+    let mut a = DMatrix::<f64>::zeros(rows, cols);
+    let mut bx = DVector::<f64>::zeros(rows);
+    let mut by = DVector::<f64>::zeros(rows);
+
+    for (row, (id, ins)) in instructions.iter().enumerate() {
+        let id_col = var_indices[id];
+        match ins {
+            Instruction::IsAt(x, y) => {
+                a[(row, id_col)] += 1.0;
+                bx[row] = *x as f64;
+                by[row] = *y as f64;
+            }
+            Instruction::IsBetween(p1, p2) => {
+                a[(row, id_col)] += 2.0;
+                a[(row, var_indices[p1])] -= 1.0;
+                a[(row, var_indices[p2])] -= 1.0;
+            }
+            Instruction::IsFrom(dx, dy, from) => {
+                a[(row, id_col)] += 1.0;
+                a[(row, var_indices[from])] -= 1.0;
+                bx[row] = *dx as f64;
+                by[row] = *dy as f64;
+            }
+        }
+    }
+
+    let svd = a.svd(true, true);
+    let sol_x = svd.solve(&bx, 1e-9).expect("Failed to solve x coordinates");
+    let sol_y = svd.solve(&by, 1e-9).expect("Failed to solve y coordinates");
+
+    var_names
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| (name, (sol_x[i].round() as i32, sol_y[i].round() as i32)))
+        .collect()
+}
+
+/*
+fn run(input: &str) -> HashMap<String, (i32, i32)> {
+    let instructions = push_invariants(parse_instructions(input));
+
     let mut resolved_instruction: HashMap<Instruction, (i32, i32)> = HashMap::new();
 
     let mut count = 0;
@@ -112,6 +180,44 @@ fn run(input: &str) -> HashMap<String, (i32, i32)> {
     grid_map
 }
 
+fn push_invariants(input: Vec<(String, Instruction)>) -> Vec<(String, Instruction)> {
+    let threes: Vec<Vec<String>> = input
+        .iter()
+        .filter_map(|(label, ins)| match ins {
+            Instruction::IsBetween(a, b) => Some(vec![a.clone(), b.clone(), label.clone()]),
+            _ => None,
+        })
+        .collect();
+
+    let mut invariants: Vec<(String, Instruction)> = Vec::new();
+
+    for p1 in 0..threes.len() {
+        for p2 in p1..threes.len() {
+            let int = xor(&threes[p1], &threes[p2]);
+            if int.len() == 2 {
+                invariants.push((int[0].clone(), Instruction::IsFrom(0, 0, int[1].clone())));
+            }
+        }
+    }
+
+    vec![input, invariants].into_iter().flatten().collect()
+}
+
+fn xor(p1: &Vec<String>, p2: &Vec<String>) -> Vec<String> {
+    let unique_p1: Vec<String> = p1
+        .iter()
+        .filter(|&itm| !p2.contains(itm))
+        .map(|s| s.to_string())
+        .collect();
+    let unique_p2: Vec<String> = p2
+        .iter()
+        .filter(|&itm| !p1.contains(itm))
+        .map(|s| s.to_string())
+        .collect();
+    vec![unique_p2, unique_p1].into_iter().flatten().collect()
+}
+*/
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -158,4 +264,30 @@ X is at 100,100";
         let grid_map = run(source);
         assert_eq!((0, 0), *grid_map.get("SHOVEL").unwrap());
     }
+
+    #[test]
+    fn test_infer() {
+        let source = "\
+X is at 50,50
+A is between X and B
+A is between B and SHOVEL";
+
+        let grid_map = run(source);
+        assert_eq!((50, 50), *grid_map.get("SHOVEL").unwrap());
+    }
+
+    /*
+    #[test]
+    fn test_xor() {
+        let res = xor(
+            &vec!["A".to_owned(), "B".to_owned()],
+            &vec!["B".to_owned(), "C".to_owned()],
+        );
+
+        println!("{:?}", res);
+        assert_eq!(res.len(), 2);
+        assert!(res.contains(&"A".to_owned()));
+        assert!(res.contains(&"C".to_owned()));
+    }
+    */
 }
